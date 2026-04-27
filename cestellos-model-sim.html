@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cestellos Coupled Fluid–Microstructure System</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Cormorant+Garamond:ital,wght@0,300;0,600;1,300&display=swap');
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #04040c;
+  --panel: #08081a;
+  --border: #1a1a3a;
+  --accent: #4af0c4;
+  --accent2: #f04a7a;
+  --accent3: #f0c44a;
+  --text: #c8c8e8;
+  --dim: #5a5a8a;
+  --mono: 'DM Mono', monospace;
+  --serif: 'Cormorant Garamond', serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+#app {
+  display: grid;
+  grid-template-columns: 1fr 280px;
+  grid-template-rows: 48px 1fr 160px;
+  height: 100vh;
+  gap: 1px;
+  background: var(--border);
+}
+
+/* Header */
+#header {
+  grid-column: 1 / -1;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+#header-title {
+  font-family: var(--serif);
+  font-size: 1rem;
+  font-weight: 300;
+  letter-spacing: 0.05em;
+  color: #eee;
+}
+
+#header-title span {
+  color: var(--accent);
+  font-style: italic;
+}
+
+#header-right {
+  font-size: 0.6rem;
+  color: var(--dim);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+/* Canvas */
+#canvas-wrap {
+  position: relative;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+canvas#sim { display: block; width: 100%; height: 100%; }
+
+/* Equation overlay */
+#eq-overlay {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  font-family: var(--serif);
+  font-size: 0.82rem;
+  font-style: italic;
+  color: rgba(200,200,232,0.35);
+  line-height: 2;
+  pointer-events: none;
+  user-select: none;
+}
+
+#blowup-indicator {
+  position: absolute;
+  bottom: 20px;
+  left: 20px;
+  font-size: 0.65rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--accent2);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+#blowup-indicator.active { opacity: 1; }
+
+/* Controls panel */
+#controls {
+  background: var(--panel);
+  padding: 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.ctrl-group {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+
+.ctrl-label {
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ctrl-label .eq {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.72rem;
+  color: var(--accent);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.param-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.param-name {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.85rem;
+  color: var(--accent3);
+  width: 18px;
+  flex-shrink: 0;
+}
+
+input[type=range] {
+  flex: 1;
+  -webkit-appearance: none;
+  height: 2px;
+  background: var(--border);
+  border-radius: 1px;
+  outline: none;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+}
+
+.param-val {
+  font-size: 0.62rem;
+  color: var(--accent);
+  width: 36px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.btn {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: all 0.2s;
+  width: 100%;
+}
+
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.danger:hover { border-color: var(--accent2); color: var(--accent2); }
+
+/* Bottom charts */
+#charts {
+  grid-column: 1 / -1;
+  background: var(--panel);
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+}
+
+.chart-panel {
+  background: var(--panel);
+  padding: 10px 14px;
+  position: relative;
+  overflow: hidden;
+}
+
+.chart-title {
+  font-size: 0.55rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.chart-title .val {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--accent);
+}
+
+canvas.chart { width: 100%; height: 90px; display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="header">
+    <div id="header-title">
+      Cestellos Coupled Fluid–Microstructure System &nbsp;·&nbsp;
+      <span>Finite-Time Blowup Simulation</span>
+    </div>
+    <div id="header-right">∂ₜσ + (u·∇)σ = βσ² + γσ|S|² − δσ</div>
+  </div>
+
+  <div id="canvas-wrap">
+    <canvas id="sim"></canvas>
+    <div id="eq-overlay">
+      ∂ₜu + (u·∇)u = −∇p + ν∆u + αP(σu)<br>
+      ∇·u = 0<br>
+      ∂ₜσ + (u·∇)σ = βσ² + γσ|S|² − δσ
+    </div>
+    <div id="blowup-indicator">⚠ BLOWUP DETECTED — σ → ∞</div>
+  </div>
+
+  <div id="controls">
+    <div class="ctrl-group">
+      <div class="ctrl-label">Fluid Parameters</div>
+      <div class="param-row">
+        <div class="param-name">ν</div>
+        <input type="range" id="nu" min="0.001" max="0.1" step="0.001" value="0.02">
+        <div class="param-val" id="nu-val">0.020</div>
+      </div>
+      <div class="param-row">
+        <div class="param-name">α</div>
+        <input type="range" id="alpha" min="0" max="2" step="0.01" value="0.5">
+        <div class="param-val" id="alpha-val">0.50</div>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label">σ Dynamics <span class="eq">βσ² + γσ|S|²</span></div>
+      <div class="param-row">
+        <div class="param-name">β</div>
+        <input type="range" id="beta" min="0" max="3" step="0.01" value="1.0">
+        <div class="param-val" id="beta-val">1.00</div>
+      </div>
+      <div class="param-row">
+        <div class="param-name">γ</div>
+        <input type="range" id="gamma" min="0" max="2" step="0.01" value="0.5">
+        <div class="param-val" id="gamma-val">0.50</div>
+      </div>
+      <div class="param-row">
+        <div class="param-name">δ</div>
+        <input type="range" id="delta" min="0" max="2" step="0.01" value="0.3">
+        <div class="param-val" id="delta-val">0.30</div>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label">Initial σ₀</div>
+      <div class="param-row">
+        <div class="param-name">σ₀</div>
+        <input type="range" id="sigma0" min="0.1" max="3" step="0.05" value="0.8">
+        <div class="param-val" id="sigma0-val">0.80</div>
+      </div>
+      <div style="font-size:0.55rem; color:var(--dim); margin-top:4px; line-height:1.6">
+        Blowup threshold: σ₀ > δ/β<br>
+        <span id="threshold-display" style="color:var(--accent2)">= 0.30</span>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="ctrl-label">Simulation</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px">
+        <button class="btn" id="btn-reset">Reset</button>
+        <button class="btn danger" id="btn-blowup">Trigger σ₀ &gt; δ/β</button>
+      </div>
+      <div style="margin-top:8px">
+        <button class="btn" id="btn-pause">Pause</button>
+      </div>
+    </div>
+
+    <div style="font-size:0.55rem; color:var(--dim); line-height:1.8; margin-top:4px">
+      <div>DRAG · rotate view</div>
+      <div>SCROLL · zoom</div>
+      <div id="time-display" style="color:var(--accent); margin-top:6px">t = 0.000</div>
+    </div>
+  </div>
+
+  <div id="charts">
+    <div class="chart-panel">
+      <div class="chart-title">
+        σ_max(t) — Microstructure Amplitude
+        <span class="val" id="sigma-max-val">0.000</span>
+      </div>
+      <canvas class="chart" id="chart-sigma"></canvas>
+    </div>
+    <div class="chart-panel">
+      <div class="chart-title">
+        ‖u‖²_{H^s} — Sobolev Norm
+        <span class="val" id="hs-val">0.000</span>
+      </div>
+      <canvas class="chart" id="chart-hs"></canvas>
+    </div>
+    <div class="chart-panel">
+      <div class="chart-title">
+        ½‖u‖²_{L²} — Kinetic Energy
+        <span class="val" id="energy-val">0.000</span>
+      </div>
+      <canvas class="chart" id="chart-energy"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ══════════════════════════════════════════════
+// GRID SIMULATION — 2D field, 3D visualization
+// ══════════════════════════════════════════════
+const N = 48; // grid resolution
+const dt = 0.008;
+
+// Parameters
+let params = { nu: 0.02, alpha: 0.5, beta: 1.0, gamma: 0.5, delta: 0.3, sigma0: 0.8 };
+
+// Fields: u (velocity 2D), sigma, pressure
+let u = [], v = [], sigma = [], p = [];
+let u_new = [], v_new = [], sigma_new = [];
+
+function idx(i, j) { return ((i + N) % N) * N + ((j + N) % N); }
+
+function initFields() {
+  u = new Float32Array(N * N);
+  v = new Float32Array(N * N);
+  sigma = new Float32Array(N * N);
+  p = new Float32Array(N * N);
+  u_new = new Float32Array(N * N);
+  v_new = new Float32Array(N * N);
+  sigma_new = new Float32Array(N * N);
+
+  const s0 = params.sigma0;
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const x = (i / N - 0.5) * 2 * Math.PI;
+      const y = (j / N - 0.5) * 2 * Math.PI;
+      // Taylor-Green-like vortex initial condition
+      u[idx(i,j)] = Math.sin(x) * Math.cos(y) * 0.4;
+      v[idx(i,j)] = -Math.cos(x) * Math.sin(y) * 0.4;
+      // σ₀: localized bump at center + noise
+      const r2 = x*x + y*y;
+      sigma[idx(i,j)] = s0 * Math.exp(-r2 * 0.3) + 0.05 * (Math.random() - 0.5);
+      sigma[idx(i,j)] = Math.max(0, sigma[idx(i,j)]);
+    }
+  }
+  simTime = 0;
+  blownUp = false;
+  sigmaHistory = [];
+  hsHistory = [];
+  energyHistory = [];
+  document.getElementById('blowup-indicator').classList.remove('active');
+}
+
+// Strain rate tensor magnitude |S| at point (i,j)
+function strainRate(i, j) {
+  const dx = 1 / N;
+  const dudx = (u[idx(i+1,j)] - u[idx(i-1,j)]) / (2*dx);
+  const dudy = (u[idx(i,j+1)] - u[idx(i,j-1)]) / (2*dx);
+  const dvdx = (v[idx(i+1,j)] - v[idx(i-1,j)]) / (2*dx);
+  const dvdy = (v[idx(i,j+1)] - v[idx(i,j-1)]) / (2*dx);
+  const S11 = dudx, S12 = 0.5*(dudy+dvdx), S22 = dvdy;
+  return Math.sqrt(2*(S11*S11 + 2*S12*S12 + S22*S22));
+}
+
+function laplacian(f, i, j) {
+  const dx = 1/N;
+  return (f[idx(i+1,j)] + f[idx(i-1,j)] + f[idx(i,j+1)] + f[idx(i,j-1)] - 4*f[idx(i,j)]) / (dx*dx);
+}
+
+function advect(f, ui, vi, i, j) {
+  const dx = 1/N;
+  const dfx = (f[idx(i+1,j)] - f[idx(i-1,j)]) / (2*dx);
+  const dfy = (f[idx(i,j+1)] - f[idx(i,j-1)]) / (2*dx);
+  return ui * dfx + vi * dfy;
+}
+
+let simTime = 0;
+let blownUp = false;
+let paused = false;
+let sigmaHistory = [], hsHistory = [], energyHistory = [];
+const MAX_HISTORY = 300;
+
+function stepSimulation() {
+  if (paused || blownUp) return;
+
+  const { nu, alpha, beta, gamma, delta } = params;
+
+  let sigMax = 0;
+  let energy = 0;
+  let hs = 0;
+
+  // Update σ
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const k = idx(i,j);
+      const s = sigma[k];
+      const S = strainRate(i, j);
+      const adv = advect(sigma, u[k], v[k], i, j);
+      const dsdt = beta * s * s + gamma * s * S * S - delta * s - adv;
+      sigma_new[k] = s + dt * dsdt;
+      sigma_new[k] = Math.max(0, sigma_new[k]);
+      if (sigma_new[k] > sigMax) sigMax = sigma_new[k];
+    }
+  }
+
+  // Update u, v (simplified NS with σ forcing)
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const k = idx(i,j);
+      const dx = 1/N;
+      const dpdx = (p[idx(i+1,j)] - p[idx(i-1,j)]) / (2*dx);
+      const dpdy = (p[idx(i,j+1)] - p[idx(i,j-1)]) / (2*dx);
+
+      const adv_u = advect(u, u[k], v[k], i, j);
+      const adv_v = advect(v, u[k], v[k], i, j);
+      const lap_u = laplacian(u, i, j);
+      const lap_v = laplacian(v, i, j);
+
+      // α P(σu) forcing — simplified as σ * u (projection implicit)
+      const force_u = alpha * sigma[k] * u[k];
+      const force_v = alpha * sigma[k] * v[k];
+
+      u_new[k] = u[k] + dt * (-adv_u - dpdx + nu * lap_u + force_u);
+      v_new[k] = v[k] + dt * (-adv_v - dpdy + nu * lap_v + force_v);
+
+      energy += 0.5 * (u[k]*u[k] + v[k]*v[k]);
+      hs += u[k]*u[k] + v[k]*v[k] + lap_u*lap_u*0.001;
+    }
+  }
+
+  // Simple pressure correction (divergence damping)
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      const k = idx(i,j);
+      const dx = 1/N;
+      const div = (u_new[idx(i+1,j)] - u_new[idx(i-1,j)] + v_new[idx(i,j+1)] - v_new[idx(i,j-1)]) / (2*dx);
+      p[k] += div * 0.5;
+    }
+  }
+
+  sigma.set(sigma_new);
+  u.set(u_new);
+  v.set(v_new);
+
+  simTime += dt;
+  energy /= (N*N);
+  hs /= (N*N);
+
+  sigmaHistory.push(sigMax);
+  hsHistory.push(Math.min(hs, 50));
+  energyHistory.push(Math.min(energy, 10));
+  if (sigmaHistory.length > MAX_HISTORY) sigmaHistory.shift();
+  if (hsHistory.length > MAX_HISTORY) hsHistory.shift();
+  if (energyHistory.length > MAX_HISTORY) energyHistory.shift();
+
+  document.getElementById('sigma-max-val').textContent = sigMax.toFixed(3);
+  document.getElementById('hs-val').textContent = hs.toFixed(3);
+  document.getElementById('energy-val').textContent = energy.toFixed(4);
+  document.getElementById('time-display').textContent = 't = ' + simTime.toFixed(3);
+
+  if (sigMax > 15) {
+    blownUp = true;
+    document.getElementById('blowup-indicator').classList.add('active');
+  }
+}
+
+// ══════════════════════════════════════════════
+// THREE.JS 3D VISUALIZATION
+// ══════════════════════════════════════════════
+const canvas = document.getElementById('sim');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04040c);
+scene.fog = new THREE.FogExp2(0x04040c, 0.04);
+
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+camera.position.set(0, 18, 28);
+camera.lookAt(0, 0, 0);
+
+// Lights
+scene.add(new THREE.AmbientLight(0x111128, 2));
+const dirLight = new THREE.DirectionalLight(0x4af0c4, 1.5);
+dirLight.position.set(10, 20, 10);
+scene.add(dirLight);
+const dirLight2 = new THREE.DirectionalLight(0xf04a7a, 0.8);
+dirLight2.position.set(-10, 5, -10);
+scene.add(dirLight2);
+
+// Surface mesh — PlaneGeometry morphed by σ height
+const MESH_N = N;
+const geo = new THREE.PlaneGeometry(20, 20, MESH_N-1, MESH_N-1);
+geo.rotateX(-Math.PI/2);
+
+const mat = new THREE.MeshPhongMaterial({
+  vertexColors: true,
+  shininess: 60,
+  side: THREE.DoubleSide,
+  wireframe: false,
+});
+const mesh = new THREE.Mesh(geo, mat);
+scene.add(mesh);
+
+// Wireframe overlay
+const wireMat = new THREE.MeshBasicMaterial({
+  color: 0x1a1a3a,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.15,
+});
+const wireMesh = new THREE.Mesh(geo.clone(), wireMat);
+wireMesh.position.y = 0.01;
+scene.add(wireMesh);
+
+// Velocity arrows (simplified — point sprites)
+const arrowGeo = new THREE.BufferGeometry();
+const arrowPositions = new Float32Array(N * N * 3);
+const arrowGeo2 = arrowGeo;
+arrowGeo.setAttribute('position', new THREE.BufferAttribute(arrowPositions, 3));
+const arrowMat = new THREE.PointsMaterial({ color: 0x4af0c4, size: 0.12, transparent: true, opacity: 0.5 });
+const arrows = new THREE.Points(arrowGeo, arrowMat);
+scene.add(arrows);
+
+// Color helper: map σ value to color
+function sigmaColor(s, sMax) {
+  const t = Math.min(s / Math.max(sMax, 0.01), 1);
+  // Teal → yellow → red
+  if (t < 0.5) {
+    return new THREE.Color(
+      t * 2 * 0.94,
+      0.3 + t * 2 * 0.47,
+      0.77 - t * 2 * 0.47
+    );
+  } else {
+    const tt = (t - 0.5) * 2;
+    return new THREE.Color(
+      0.94 + tt * 0.06,
+      0.77 - tt * 0.51,
+      0.30 - tt * 0.30
+    );
+  }
+}
+
+function updateMesh() {
+  const positions = geo.attributes.position.array;
+  const colors = geo.attributes.color ? geo.attributes.color.array : null;
+
+  // Build color attribute if missing
+  if (!geo.attributes.color) {
+    const cols = new Float32Array(positions.length);
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  }
+  const col = geo.attributes.color.array;
+
+  let sMax = 0;
+  for (let k = 0; k < N*N; k++) if (sigma[k] > sMax) sMax = sigma[k];
+
+  for (let i = 0; i < MESH_N; i++) {
+    for (let j = 0; j < MESH_N; j++) {
+      const vi = i * MESH_N + j; // vertex index
+      const si = idx(i, j);       // sigma index
+      const s = sigma[si];
+      const h = Math.min(s * 1.8, 12);
+
+      positions[vi * 3 + 1] = h; // Y = height
+
+      const c = sigmaColor(s, sMax);
+      col[vi * 3 + 0] = c.r;
+      col[vi * 3 + 1] = c.g;
+      col[vi * 3 + 2] = c.b;
+
+      // Arrow positions follow velocity
+      const ui_val = u[si];
+      const vi_val = v[si];
+      const wx = (i / MESH_N - 0.5) * 20;
+      const wz = (j / MESH_N - 0.5) * 20;
+      arrowPositions[vi * 3 + 0] = wx + ui_val * 0.5;
+      arrowPositions[vi * 3 + 1] = h + 0.3;
+      arrowPositions[vi * 3 + 2] = wz + vi_val * 0.5;
+    }
+  }
+
+  geo.attributes.position.needsUpdate = true;
+  geo.attributes.color.needsUpdate = true;
+  geo.computeVertexNormals();
+  arrowGeo.attributes.position.needsUpdate = true;
+
+  // Mirror wireframe
+  const wp = wireMesh.geometry.attributes.position.array;
+  wp.set(positions);
+  wireMesh.geometry.attributes.position.needsUpdate = true;
+}
+
+// ══════════════════════════════════════════════
+// CHART RENDERING
+// ══════════════════════════════════════════════
+function drawChart(canvasId, data, color, yMax) {
+  const c = document.getElementById(canvasId);
+  const ctx = c.getContext('2d');
+  const W = c.offsetWidth, H = c.offsetHeight;
+  c.width = W; c.height = H;
+  ctx.clearRect(0,0,W,H);
+
+  if (data.length < 2) return;
+  const max = yMax || Math.max(...data) * 1.1 || 1;
+
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < data.length; i++) {
+    const x = (i / (MAX_HISTORY-1)) * W;
+    const y = H - (data[i] / max) * H * 0.9 - 4;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Fill
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  ctx.fillStyle = color + '18';
+  ctx.fill();
+
+  // Threshold line for sigma chart
+  if (canvasId === 'chart-sigma') {
+    const thresh = params.delta / params.beta;
+    const ty = H - (thresh / max) * H * 0.9 - 4;
+    ctx.beginPath();
+    ctx.setLineDash([4,4]);
+    ctx.strokeStyle = '#f04a7a66';
+    ctx.lineWidth = 1;
+    ctx.moveTo(0, ty); ctx.lineTo(W, ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+// ══════════════════════════════════════════════
+// ORBIT CONTROLS
+// ══════════════════════════════════════════════
+let isDrag = false, isRight = false;
+let px = 0, py = 0;
+let theta = 0.3, phi = 0.9, radius = 32;
+const target = new THREE.Vector3(0, 3, 0);
+
+function updateCam() {
+  camera.position.set(
+    target.x + radius * Math.sin(phi) * Math.sin(theta),
+    target.y + radius * Math.cos(phi),
+    target.z + radius * Math.sin(phi) * Math.cos(theta)
+  );
+  camera.lookAt(target);
+}
+updateCam();
+
+canvas.addEventListener('mousedown', e => { isDrag = true; isRight = e.button === 2; px = e.clientX; py = e.clientY; });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('mouseup', () => isDrag = false);
+window.addEventListener('mousemove', e => {
+  if (!isDrag) return;
+  const dx = e.clientX - px, dy = e.clientY - py;
+  if (isRight) { target.x -= dx * 0.03; target.y += dy * 0.03; }
+  else { theta -= dx * 0.006; phi = Math.max(0.1, Math.min(1.5, phi - dy * 0.006)); }
+  px = e.clientX; py = e.clientY;
+  updateCam();
+});
+canvas.addEventListener('wheel', e => { radius = Math.max(8, Math.min(80, radius + e.deltaY * 0.04)); updateCam(); });
+
+// Resize
+function resize() {
+  const wrap = document.getElementById('canvas-wrap');
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  renderer.setSize(W, H);
+  camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ══════════════════════════════════════════════
+// UI CONTROLS
+// ══════════════════════════════════════════════
+function bindParam(id, key, decimals) {
+  const el = document.getElementById(id);
+  const valEl = document.getElementById(id + '-val');
+  el.addEventListener('input', () => {
+    params[key] = parseFloat(el.value);
+    valEl.textContent = params[key].toFixed(decimals);
+    updateThreshold();
+  });
+}
+
+function updateThreshold() {
+  const t = (params.delta / params.beta).toFixed(3);
+  document.getElementById('threshold-display').textContent = '= ' + t;
+}
+
+bindParam('nu', 'nu', 3);
+bindParam('alpha', 'alpha', 2);
+bindParam('beta', 'beta', 2);
+bindParam('gamma', 'gamma', 2);
+bindParam('delta', 'delta', 2);
+bindParam('sigma0', 'sigma0', 2);
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  initFields();
+  updateMesh();
+});
+
+document.getElementById('btn-blowup').addEventListener('click', () => {
+  // Force σ₀ above threshold everywhere
+  const thresh = params.delta / params.beta;
+  for (let k = 0; k < N*N; k++) sigma[k] = thresh * 1.5 + Math.random() * 0.5;
+  blownUp = false;
+  document.getElementById('blowup-indicator').classList.remove('active');
+});
+
+document.getElementById('btn-pause').addEventListener('click', function() {
+  paused = !paused;
+  this.textContent = paused ? 'Resume' : 'Pause';
+});
+
+// ══════════════════════════════════════════════
+// MAIN LOOP
+// ══════════════════════════════════════════════
+initFields();
+
+let frameCount = 0;
+function animate() {
+  requestAnimationFrame(animate);
+
+  // Step simulation multiple times per frame for speed
+  if (!paused && !blownUp) {
+    for (let s = 0; s < 3; s++) stepSimulation();
+  }
+
+  updateMesh();
+  renderer.render(scene, camera);
+
+  frameCount++;
+  if (frameCount % 3 === 0) {
+    drawChart('chart-sigma', sigmaHistory, '#f04a7a');
+    drawChart('chart-hs', hsHistory, '#4af0c4');
+    drawChart('chart-energy', energyHistory, '#f0c44a');
+  }
+}
+animate();
+updateThreshold();
+</script>
+</body>
+</html>
